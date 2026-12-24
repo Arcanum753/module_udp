@@ -28,6 +28,10 @@
 #define UDP_MISS_LIMIT_MIN      1
 #define UDP_MISS_LIMIT_MAX      10
 
+// Глобальный флаг занятости: владелец и срок аренды сетевой операции (мс)
+#define UDP_BUSY_OWNER          "udp"
+#define UDP_BUSY_LEASE_MS       5000UL
+
 typedef struct {
     String keyword;
     uint16_t udpPortTx;

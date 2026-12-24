@@ -14,6 +14,7 @@
 
 #include "module_udp/module_udp.h"
 
+#include "core_state/core_state.h"
 #include "core_terminal/core_terminal.h"
 #include "core_terminal/common_module.h"
 
@@ -129,6 +130,10 @@ static void cmdStatus() {
 
 // ------------------------------------------------ test / send
 static void cmdTest() {
+    if (core_state.isBusy()) {
+        UDP_LOG("%s\r\n", core_state.busyErrorText().c_str());
+        return;
+    }
     if (!udpLinkReady()) {
         printSocketStopped();
         return;
@@ -152,6 +157,10 @@ static void cmdSend() {
     }
     if (text.length() >= UDP_DATA_MESSAGE_LEN) {
         UDP_LOG("Text too long (max %u bytes).\r\n", (unsigned)(UDP_DATA_MESSAGE_LEN - 1));
+        return;
+    }
+    if (core_state.isBusy()) {
+        UDP_LOG("%s\r\n", core_state.busyErrorText().c_str());
         return;
     }
     if (!udpLinkReady()) {
@@ -262,6 +271,10 @@ static void cmdSet() {
 
 // ------------------------------------------------ apply / save / stop
 static void cmdApply() {
+    if (core_state.isBusy()) {
+        UDP_LOG("%s\r\n", core_state.busyErrorText().c_str());
+        return;
+    }
     if (WiFi.status() != WL_CONNECTED) {
         UDP_LOG_LN("Wi-Fi not connected; config kept in RAM.");
         return;

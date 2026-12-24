@@ -13,7 +13,7 @@ UDP-обнаружение устройства в локальной сети �
 - **Registry:** `object=module_udp`, `define=MODULE_UDP`, `web=1`, `loop=0` (без `namespace`/`res`/`prio`)
 - **Только для платформы:** обе (ESP8266/ESP32)
 - **Зависит от модулей:** —
-- **Зависит от ядра:** `core_web`, `core_sys`, `core_json`, `core_wifi` (вызывает `startSocket()` при подключении), `core_terminal`
+- **Зависит от ядра:** `core_web`, `core_sys`, `core_json`, `core_wifi` (вызывает `startSocket()` при подключении), `core_terminal`, `core_state`
 
 ## Назначение
 
@@ -40,6 +40,13 @@ UDP-обнаружение устройства в локальной сети �
   `udpPortRx` сокет переоткрывается сразу, без перезагрузки.
 - FR-UDP-7: Терминальная команда `udp`: `show/status/send/test/set/apply/save/stop`;
   работа с конфигом доступна всегда, сетевые действия — только при активном подключении.
+- FR-UDP-8: Глобальный `busy`: периодический `broadcastTimer` и автоматический ответ в
+  `processListenPacket` при занятости пропускаются; ручные `/udp/test`, веб-сохранение формы
+  (`get_configuration_html` с args — вызывает `applyConfig()`), терминальные
+  `udp test/send/apply` отказывают `Busy: <owner>`. Фактическая отправка
+  `broadcastSend`/`unicastSend` идёт под кратковременной арендой `udp` (5 с) с немедленным
+  освобождением; проверка `busy` в `get_configuration_html` выполняется до сброса
+  `_udpConfig`.
 
 ## Веб-интерфейс
 

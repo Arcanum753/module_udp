@@ -14,6 +14,7 @@
 #include "core_ntp/NtpClientLib.h"
 #include "core_json/core_json.h"
 #include "core_sys/core_sys.h"
+#include "core_state/core_state.h"
 #include "module_udp/module_udp.h"
 #include "core_sys/eertos.h"
 
@@ -94,6 +95,12 @@ void CLASS_MODULE_UDPBROADCAST::broadcastSend(uint16_t _port, String _strin) {
         else { return; }
     }
     
+    // Фактическая отправка под кратковременной арендой busy.
+    if (core_state.isBusy() ||
+        !core_state.busyAcquire(UDP_BUSY_OWNER, UDP_BUSY_LEASE_MS)) {
+        return;
+    }
+
     _isSending = true;
     _lastSendTime = millis();
     
@@ -120,6 +127,7 @@ void CLASS_MODULE_UDPBROADCAST::broadcastSend(uint16_t _port, String _strin) {
     }
     // --------------------------------
     _isSending = false;
+    core_state.busyRelease(UDP_BUSY_OWNER);
 }
 
 // ========== SEND UNICAST ==========
@@ -136,6 +144,12 @@ void CLASS_MODULE_UDPBROADCAST::unicastSend(IPAddress ip, uint16_t _port, String
         else { return; }
     }
     
+    // Фактическая отправка под кратковременной арендой busy.
+    if (core_state.isBusy() ||
+        !core_state.busyAcquire(UDP_BUSY_OWNER, UDP_BUSY_LEASE_MS)) {
+        return;
+    }
+
     _isSending = true;
     _lastSendTime = millis();
     
@@ -156,6 +170,7 @@ void CLASS_MODULE_UDPBROADCAST::unicastSend(IPAddress ip, uint16_t _port, String
         _udp.sendTo(msg, ip, _port);
     }
     _isSending = false;
+    core_state.busyRelease(UDP_BUSY_OWNER);
 }
 
 // ========== SERVER HEARD ==========
@@ -194,6 +209,12 @@ void broadcastTimer() {
     
     DEBUGUDP("Udp timeout %d min. ", timeout);
     SetTimerTask(broadcastTimer, SEC * MINUTES * timeout);
+
+    // При глобальной занятости периодическую посылку пропускаем.
+    if (core_state.isBusy()) {
+        DEBUGUDP("broadcast skipped: %s\r\n", core_state.busyErrorText().c_str());
+        return;
+    }
     
     // Сервер известен и жив -> unicast-телеметрия (бродкастов не шлём)
     if (module_udp._serverOnline && (uint32_t)module_udp._serverIp != 0) {
@@ -287,8 +308,12 @@ void processListenPacket(AsyncUDPPacket &packet) {
     // Сервер найден: запоминаем IP (независимо от udpResponse)
     serverHeard(packet.remoteIP());
     
-    // Отвечаем телеметрией только если разрешено
+    // Отвечаем телеметрией только если разрешено и нет чужой занятости
     if (module_udp.responseGet() == true) {
+        if (core_state.isBusy()) {
+            DEBUGUDP("auto response skipped: %s\r\n", core_state.busyErrorText().c_str());
+            return;
+        }
         responseHandler(packet.remoteIP());
     }
 }

@@ -14,6 +14,7 @@
 #include <core_ntp/NtpClientLib.h>
 #include "core_json/core_json.h"
 #include "core_sys/core_sys.h"
+#include "core_state/core_state.h"
 #include "core_terminal/core_terminal.h"
 #include "module_udp/module_udp.h"
 #include "core_sys/eertos.h"
@@ -101,6 +102,10 @@ void CLASS_MODULE_UDPBROADCAST::send_configuration_values_html(AsyncWebServerReq
 // ========== GET CONFIG HTML ==========
 void CLASS_MODULE_UDPBROADCAST::get_configuration_html(AsyncWebServerRequest *request) {
     DEBUGUDP("%s\n\r", __PRETTY_FUNCTION__);
+    if (request->args() > 0 && core_state.isBusy()) {
+        request->send(409, "text/plain", core_state.busyErrorText());
+        return;
+    }
     _udpConfig.udpPowerOn  = false; 
     _udpConfig.udpResponse = false;
     if (request->args() > 0) {
@@ -213,6 +218,10 @@ void CLASS_MODULE_UDPBROADCAST::html_ver_get(AsyncWebServerRequest *request) {
 // ========== TEST ==========
 void CLASS_MODULE_UDPBROADCAST::broadcastTest(AsyncWebServerRequest *request) {
     DEBUGUDP("%s\n\r", __FUNCTION__);
+    if (core_state.isBusy()) {
+        request->send(409, "text/plain", core_state.busyErrorText());
+        return;
+    }
     broadcastSend(getPortTx(), jsonGet());
 }
 
